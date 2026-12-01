@@ -2,7 +2,7 @@
 
 A clickable prototype of **Treasure Ahead!**, a pirate game that uses positive reinforcement to help people quit sports betting. Team Foxtrot, IDSN-540.
 
-**Play it:** open `index.html` in a browser, or visit the GitHub Pages link once it's live.
+**Play it:** https://eileenyhz.github.io/IDSN540_TreasureAhead/ (or open `index.html` in a browser).
 
 ## How the game works
 
@@ -24,16 +24,9 @@ Every chest shows its contents before it opens: no random loot.
 
 Use the **Jump to screen** menu, or add a screen name to the link, for example `index.html#UrgeBattle` or `index.html#ShipSails`.
 
-## Publish with GitHub Pages
+## Update the live site
 
-1. Create an empty repository on GitHub, for example `treasure-ahead-demo`.
-2. In this folder, run:
-   ```
-   git remote add origin https://github.com/YOUR-NAME/treasure-ahead-demo.git
-   git push -u origin main
-   ```
-3. On GitHub, open **Settings → Pages**, set **Source** to *Deploy from a branch*, pick `main` and `/ (root)`, and save.
-4. After a minute the game is live at `https://YOUR-NAME.github.io/treasure-ahead-demo/`.
+Commit changes to `main` and push. GitHub Pages redeploys from `main` / `(root)` within a minute or two.
 
 ## Notes
 
