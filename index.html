@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Treasure Ahead! · playable prototype</title>
+<meta name="description" content="A playable prototype of Treasure Ahead!, a pirate game that rewards betting-free days and coaches people through gambling urges.">
+<link rel="icon" href="assets/wheel.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#3E2717}a:hover{color:#1f130b}
+button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+input[type=range]{accent-color:#DD5A3E}
+@keyframes ta-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes ta-shake{0%,100%{transform:rotate(0)}20%{transform:rotate(-7deg)}40%{transform:rotate(7deg)}60%{transform:rotate(-5deg)}80%{transform:rotate(5deg)}}
+@keyframes ta-spin{to{transform:rotate(360deg)}}
+@keyframes ta-pop{0%{transform:translateY(26px) scale(.3);opacity:0}70%{transform:translateY(-6px) scale(1.08);opacity:1}100%{transform:none;opacity:1}}
+@keyframes ta-fly{0%{transform:translateY(20px) scale(.4);opacity:0}25%{opacity:1}100%{transform:translateY(-150px) scale(1);opacity:0}}
+@keyframes ta-spinner{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+:root { --ink: #3E2717; --paper: #FBF1DA; --sea: #CFEBE8; }
+body { background: var(--sea); color: var(--ink); font-family: Nunito, system-ui, sans-serif; font-weight: 700; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 16px; background: var(--paper); border-bottom: 3px solid var(--ink); }
+.brand { display: flex; align-items: center; gap: 10px; margin-right: auto; }
+.brand img { width: 36px; height: 36px; }
+.brand b { font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 22px; }
+.brand span { font-size: 13px; color: #6B4B33; }
+.bar label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.bar select, .bar button { height: 38px; border: 3px solid var(--ink); border-radius: 12px; background: #fff; font: 800 14px Nunito, sans-serif; color: var(--ink); padding: 0 10px; max-width: 100%; }
+.bar button { background: #F6C94C; box-shadow: 0 3px 0 var(--ink); cursor: pointer; }
+.wrap { display: flex; justify-content: center; align-items: flex-start; gap: 32px; padding: 16px; }
+#stage { --k: 1; width: calc(430px * var(--k)); height: calc(884px * var(--k)); flex-shrink: 0; }
+#app { width: 430px; height: 884px; transform: scale(var(--k)); transform-origin: 0 0; }
+.notes { max-width: 300px; padding: 18px; border-radius: 22px; background: var(--paper); border: 3px solid var(--ink); box-shadow: 0 5px 0 var(--ink); font-size: 14px; line-height: 1.45; }
+.notes h2 { margin: 0 0 8px; font: 400 22px 'Lilita One', sans-serif; }
+.notes ul { margin: 0 0 12px; padding-left: 18px; }
+.notes li { margin-bottom: 6px; }
+.notes p { margin: 0; font-size: 12.5px; color: #6B4B33; }
+@media (max-width: 860px) { .notes { display: none; } .brand span { display: none; } }
+@media (max-width: 560px) { .bar { padding: 8px 12px; gap: 8px; } .brand { width: 100%; } .brand img { width: 28px; height: 28px; } .bar .lbl { display: none; } .bar label { flex: 1; min-width: 0; } .bar select { width: 100%; } .wrap { padding: 10px; } }
+</style>
+</head>
+<body>
+<header class="bar">
+<div class="brand"><img src="assets/wheel.png" alt=""><b>Treasure Ahead!</b><span>Playable prototype · Team Foxtrot · IDSN-540</span></div>
+<label for="screen"><span class="lbl">Jump to screen</span> <select id="screen" aria-label="Jump to screen"></select></label>
+<button id="restart" type="button">Restart</button>
+</header>
+<div class="wrap">
+<div id="stage"><div id="app"></div></div>
+<aside class="notes">
+<h2>How the game works</h2>
+<ul>
+<li><b>Every betting-free day</b> moves your ship one stop and opens a chest. A read-only bank check confirms it and pays double; otherwise you check in yourself.</li>
+<li><b>"I feel an urge"</b> starts a battle you fight with real coping skills: breathing, signaling your crew, raising shields, answering the gambling thought.</li>
+<li><b>Daily 2-minute drills</b> practice those skills while you're calm and load cannon shot for the next urge.</li>
+<li><b>The weekly Kraken</b> is hit by your whole week. The final blow is a plan for next week's riskiest moment.</li>
+<li><b>A slip</b> restarts the streak but never takes your ship or loot.</li>
+</ul>
+<p>Prototype only: no real bank, blocker or messages are connected, and walks and replies are sped up.</p>
+</aside>
+</div>
+<script id="tpl" type="text/template">
+<div style="width: 430px; height: 884px; box-sizing: border-box; padding: 18px; border-radius: 64px; background: #241710; box-shadow: inset 0 0 0 2px #4a3324; position: relative; font-family: Nunito, system-ui, sans-serif; font-weight: 700; color: #3E2717">
+<div style="{{screenBg}}">
+<div aria-hidden="true" style="position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: 120px; height: 34px; border-radius: 20px; background: #141413; z-index: 30"></div>
+
+<sc-if value="{{showWaves}}" hint-placeholder-val="{{false}}">
+<div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none">
+<svg width="394" height="848" viewBox="0 0 394 848" fill="none" stroke="#ffffff" stroke-opacity=".35" stroke-width="2.5" stroke-linecap="round"><path d="M30 210q8-6 16 0t16 0"></path><path d="M320 260q8-6 16 0t16 0"></path><path d="M60 420q8-6 16 0t16 0"></path><path d="M300 470q8-6 16 0t16 0"></path><path d="M40 610q8-6 16 0t16 0"></path><path d="M330 650q8-6 16 0t16 0"></path><path d="M180 330q8-6 16 0t16 0"></path><path d="M150 560q8-6 16 0t16 0"></path></svg>
+</div>
+</sc-if>
+
+<sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}">
+<div role="status" style="position: absolute; top: 56px; left: 50%; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; background: #FBF1DA; border: 3px solid #3E2717; box-shadow: 0 4px 0 #3E2717; color: #3E2717; font-size: 15px; font-weight: 800; white-space: nowrap">
+<span aria-hidden="true" style="width: 14px; height: 14px; border-radius: 50%; background: #F6C94C; border: 2px solid #3E2717"></span>
+<span>{{toast}}</span>
+</div>
+</sc-if>
+
+<sc-if value="{{isOnboard}}" hint-placeholder-val="{{true}}">
+<div style="position: absolute; inset: 0; box-sizing: border-box; padding: 66px 22px 34px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; gap: 8px; justify-content: center" aria-hidden="true">
+<sc-for list="{{stepDots}}" as="d" hint-placeholder-count="6">
+<span style="{{d.st}}"></span>
+</sc-for>
+</div>
+
+<sc-if value="{{st0}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 10px">
+<img src="assets/wheel.png" alt="" style="width: 150px; height: 150px; object-fit: contain; filter: drop-shadow(0 6px 0 rgba(62,39,23,.35))">
+<h1 style="margin: 0; font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 46px; line-height: 1; color: #ffffff; text-align: center; text-shadow: 0 3px 0 #3E2717, 3px 0 0 #3E2717, -3px 0 0 #3E2717, 0 -3px 0 #3E2717, 0 7px 0 #3E2717">TREASURE<br>AHEAD!</h1>
+</div>
+<div style="padding: 20px; border-radius: 24px; background: #FBF1DA; border: 3px solid #3E2717; box-shadow: 0 5px 0 #3E2717; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 26px; color: #3E2717">Ahoy! Who's sailing?</h2>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #6B4B33">Nickname
+<input value="{{name}}" onChange="{{onName}}" placeholder="Dan" style="height: 52px; border: 3px solid #3E2717; border-radius: 16px; padding: 0 16px; font-size: 18px; font-weight: 800; font-family: Nunito, sans-serif; background: #ffffff; color: #3E2717; outline: none"></label>
+<p style="margin: 0; font-size: 13px; color: #6B4B33">No real name needed. Stays anonymous.</p>
+</div>
+</sc-if>
+
+<sc-if value="{{st1}}" hint-placeholder-val="{{false}}">
+<div style="margin-top: 40px; padding: 22px; border-radius: 24px; background: #FBF1DA; border: 3px solid #3E2717; box-shadow: 0 5px 0 #3E2717; display: flex; flex-direction: column; gap: 14px">
+<h1 style="margin: 0; font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 32px; color: #3E2717">Got a code?</h1>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #6B4B33">From your state program or clinic
+<input value="{{code}}" onChange="{{onCode}}" placeholder="TA-0000" style="height: 52px; border: 3px solid #3E2717; border-radius: 16px; padding: 0 16px; font-size: 18px; font-weight: 800; letter-spacing: 2px; font-family: Nunito, sans-serif; background: #ffffff; color: #3E2717; outline: none"></label>
+<p style="margin: 0; font-size: 13px; color: #6B4B33">A code covers premium and links your clinic, only if you say so.</p>
+</div>
+</sc-if>
+
+<sc-if value="{{st2}}" hint-placeholder-val="{{false}}">
+<div style="margin-top: 20px; padding: 22px; border-radius: 24px; background: #FBF1DA; border: 3px solid #3E2717; box-shadow: 0 5px 0 #3E2717; display: flex; flex-direction: column; gap: 16px">
+<h1 style="margin: 0; font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 30px; line-height: 1.1; color: #3E2717">What treasure are you protecting?</h1>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{goalChips}}" as="g" hint-placeholder-count="4">
+<button onClick="{{g.pick}}" aria-pressed="{{g.pressed}}" style="{{g.st}}">{{g.label}}</button>
+</sc-for>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 18px; background: #ffffff; border: 3px solid #3E2717">
+<button onClick="{{amtDown}}" aria-label="Less" style="width: 44px; height: 44px; border: 3px solid #3E2717; border-radius: 14px; background: #F6C94C; box-shadow: 0 3px 0 #3E2717; font-size: 22px; font-weight: 800; color: #3E2717">−</button>
+<span style="font-family: 'Lilita One', sans-serif; font-size: 34px">{{goalAmtLabel}}</span>
+<button onClick="{{amtUp}}" aria-label="More" style="width: 44px; height: 44px; border: 3px solid #3E2717; border-radius: 14px; background: #F6C94C; box-shadow: 0 3px 0 #3E2717; font-size: 22px; font-weight: 800; color: #3E2717">+</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{st3}}" hint-placeholder-val="{{false}}">
+<div style="margin-top: 20px; padding: 22px; border-radius: 24px; background: #FBF1DA; border: 3px solid #3E2717; box-shadow: 0 5px 0 #3E2717; display: flex; flex-direction: column; gap: 14px">
+<h1 style="margin: 0; font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 30px; color: #3E2717">Your data, your call.</h1>
+<sc-for list="{{consentToggles}}" as="t" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 16px; border-radius: 18px; background: #ffffff; border: 3px solid #3E2717">
+<span style="font-size: 15px">{{t.label}}</span>
+<button onClick="{{t.toggle}}" aria-pressed="{{t.pressed}}" aria-label="{{t.label}}" style="{{t.track}}"><span style="{{t.knob}}"></span></button>
+</div>
+</sc-for>
+<p style="margin: 0; font-size: 13px; color: #6B4B33">Change it anytime in Settings.</p>
+</div>
+</sc-if>
+
+<sc-if value="{{st4}}" hint-placeholder-val="{{false}}">
+<div style="margin-top: 30px; padding: 26px 22px; border-radius: 24px; background: #FBF1DA; border: 3px solid #3E2717; box-shadow: 0 5px 0 #3E2717; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center">
+<div aria-hidden="true" style="width: 110px; height: 110px; border-radius: 30px; background: #7DBB5C; border: 3px solid #3E2717; box-shadow: 0 5px 0 #3E2717; display: flex; align-items: center; justify-content: center">
+<svg width="60" height="60" viewBox="0 0 24 24" fill="#FBF1DA" stroke="#3E2717" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"></path><path d="M9 12l2 2 4-4" fill="none"></path></svg>
+</div>
+<h1 style="margin: 0; font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 30px; color: #3E2717">Raise the shields?</h1>
+<p style="margin: 0; font-size: 15px; color: #6B4B33">Block betting apps and sites. Every day they stay blocked helps your ship.</p>
+</div>
+</sc-if>
+
+<sc-if value="{{st5}}" hint-placeholder-val="{{false}}">
+<div style="margin-top: 6px; padding: 18px; border-radius: 24px; background: #FBF1DA; border: 3px solid #3E2717; box-shadow: 0 5px 0 #3E2717; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 12px">
+<span aria-hidden="true" style="width: 58px; height: 58px; flex-shrink: 0; border-radius: 18px; background: #5CB4B7; border: 3px solid #3E2717; box-shadow: 0 4px 0 #3E2717; display: flex; align-items: center; justify-content: center"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#3E2717" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6z" fill="#FBF1DA"></path><path d="M6 11v7M10 11v7M14 11v7M18 11v7M3 20h18"></path></svg></span>
+<h1 style="margin: 0; font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 27px; line-height: 1.05; color: #3E2717">Let facts back you up?</h1>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 1.4; color: #6B4B33">Optional. A read-only bank check confirms each betting-free day for you, and pays double.</p>
+<sc-for list="{{bankFacts}}" as="f" hint-placeholder-count="3">
+<div style="display: flex; align-items: flex-start; gap: 10px"><span aria-hidden="true" style="width: 24px; height: 24px; flex-shrink: 0; border-radius: 8px; background: #A8D17F; border: 2.5px solid #3E2717; display: flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#3E2717" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span><span style="font-size: 14px; line-height: 1.35">{{f.text}}</span></div>
+</sc-for>
+<div style="padding: 10px 12px; border-radius: 16px; background: #FFF4C9; border: 2.5px solid #3E2717; display: flex; flex-direction: column; gap: 4px">
+<sc-for list="{{bankPerks}}" as="k" hint-placeholder-count="3">
+<div style="display: flex; justify-content: space-between; gap: 10px; font-size: 13px"><span>{{k.label}}</span><span style="font-family: 'Lilita One', sans-serif; font-size: 15px; white-space: nowrap">{{k.value}}</span></div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<div style="margin-top: auto; display: flex; gap: 12px">
+<sc-if value="{{showBack}}" hint-placeholder-val="{{false}}">
+<button onClick="{{obBack}}" aria-label="Back" style="width: 58px; height: 58px; flex-shrink: 0; border: 3px solid #3E2717; border-radius: 18px; background: #FBF1DA; box-shadow: 0 5px 0 #3E2717; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3E2717" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+</sc-if>
+<sc-if value="{{st4}}" hint-placeholder-val="{{false}}">
+<button onClick="{{blockNo}}" style="flex: 1; height: 58px; border: 3px solid #3E2717; border-radius: 18px; background: #FBF1DA; box-shadow: 0 5px 0 #3E2717; font-family: 'Lilita One', sans-serif; font-size: 20px; color: #3E2717">Not now</button>
+<button onClick="{{blockYes}}" style="flex: 1; height: 58px; border: 3px solid #3E2717; border-radius: 18px; background: #F6C94C; box-shadow: 0 5px 0 #3E2717; font-family: 'Lilita One', sans-serif; font-size: 20px; color: #3E2717">Raise them</button>
+</sc-if>
+<sc-if value="{{st5}}" hint-placeholder-val="{{false}}">
+<button onClick="{{bankNo}}" style="flex: 1; height: 58px; border: 3px solid #3E2717; border-radius: 18px; background: #FBF1DA; box-shadow: 0 5px 0 #3E2717; font-family: 'Lilita One', sans-serif; font-size: 20px; color: #3E2717">Not now</button>
+<button onClick="{{bankYes}}" style="flex: 1.4; height: 58px; border: 3px solid #3E2717; border-radius: 18px; background: #F6C94C; box-shadow: 0 5px 0 #3E2717; font-family: 'Lilita One', sans-serif; font-size: 20px; color: #3E2717; white-space: nowrap">Link, read-only</button>
+</sc-if>
+<sc-if value="{{showNext}}" hint-placeholder-val="{{true}}">
+<button onClick="{{obNext}}" style="flex: 1; height: 58px; border: 3px solid #3E2717; border-radius: 18px; background: #F6C94C; box-shadow: 0 5px 0 #3E2717; font-family: 'Lilita One', sans-serif; font-size: 22px; color: #3E2717">{{nextLabel}}</button>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isMain}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0">
+<div style="position: absolute; top: 56px; left: 14px; right: 14px; display: flex; align-items: center; gap: 5px">
+<button onClick="{{openLoot}}" aria-label="Dabloons: {{dabloons}}. What are these?" style="display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 8px; border-radius: 18px; background: #FBF1DA; border: 3px solid #3E2717; box-shadow: 0 3px 0 #3E2717; font-size: 14px; font-weight: 800; color: #3E2717"><span aria-hidden="true" style="width: 14px; height: 14px; border-radius: 50%; background: #F6C94C; border: 2px solid #3E2717; box-sizing: border-box"></span>{{dabloons}}</button>
+<button onClick="{{openLoot}}" aria-label="Cannon shot: {{shot}}. What is this?" style="display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 8px; border-radius: 18px; background: #FBF1DA; border: 3px solid #3E2717; box-shadow: 0 3px 0 #3E2717; font-size: 14px; font-weight: 800; color: #3E2717"><svg width="16" height="12" viewBox="0 0 24 18" fill="#3E2717" aria-hidden="true"><circle cx="6" cy="12" r="5"></circle><circle cx="18" cy="12" r="5"></circle><circle cx="12" cy="6" r="5"></circle></svg>{{shot}}</button>
+<button onClick="{{openLoot}}" aria-label="Upgrade parts: {{parts}}. What are these?" style="display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 8px; border-radius: 18px; background: #FBF1DA; border: 3px solid #3E2717; box-shadow: 0 3px 0 #3E2717; font-size: 14px; font-weight: 800; color: #3E2717"><svg width="15" height="15" viewBox="0 0 24 24" fill="#8A5A3B" stroke="#3E2717" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="6"></circle><path d="M12 1v5M12 18v5M1 12h5M18 12h5" stroke-width="3.4" stroke-linecap="round"></path></svg>{{parts}}</button>
+<button onClick="{{openUrge}}" style="margin-left: auto; height: 40px; padding: 0 10px 0 8px; border: 3px solid #3E2717; border-radius: 14px; background: #DD5A3E; box-shadow: 0 4px 0 #3E2717; display: flex; align-items: center; gap: 5px; font-family: 'Lilita One', sans-serif; font-size: 15px; color: #ffffff; white-space: nowrap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M3 12c2-3 4-3 6 0s4 3 6 0 4-3 6 0"></path><path d="M3 17c2-3 4-3 6 0s4 3 6 0 4-3 6 0" opacity=".6"></path></svg>I feel an urge</button>
+</div>
+<div style="position: absolute; top: 104px; left: 14px; right: 14px; padding: 9px 12px 10px; border-radius: 18px; background: #FBF1DA; border: 3px solid #3E2717; box-shadow: 0 4px 0 #3E2717; display: flex; flex-direction: column; gap: 7px">
+<div style="display: flex; align-items: center; gap: 7px">
+<svg width="22" height="24" viewBox="0 0 24 26" stroke="#3E2717" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1 5 7 7 7 14a7 7 0 01-14 0c0-4 2-6 3-8 1 3 2 4 3 4 0-4-1-6 1-10z" fill="#F08A3C"></path><path d="M12 14c2 2 3 3 3 5a3 3 0 01-6 0c0-2 2-3 3-5z" fill="#F6C94C"></path></svg>
+<span style="font-family: 'Lilita One', sans-serif; font-size: 21px; line-height: 1; white-space: nowrap">{{streakLabel}}</span>
+<span style="font-size: 13px; font-weight: 800; color: #6B4B33; white-space: nowrap">{{bestLabel}}</span>
+<button onClick="{{anchorTip}}" aria-label="How the streak works" style="margin-left: auto; width: 28px; height: 28px; flex-shrink: 0; padding: 0; border: 2.5px solid #3E2717; border-radius: 50%; background: #ffffff; font-family: 'Lilita One', sans-serif; font-size: 15px; color: #3E2717">?</button>
+</div>
+<div style="display: flex; gap: 5px" role="img" aria-label="This week's stops">
+<sc-for list="{{weekDays}}" as="w" hint-placeholder-count="7">
+<span style="{{w.st}}">{{w.mark}}</span>
+</sc-for>
+</div>
+</div>
+<div style="position: absolute; top: 200px; left: 14px; right: 14px; display: flex; align-items: center; gap: 6px; z-index: 6">
+<sc-for list="{{legend}}" as="l" hint-placeholder-count="2">
+<span style="display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px 0 6px; border-radius: 13px; background: #FBF1DA; border: 2.5px solid #3E2717; font-size: 12px; font-weight: 800; white-space: nowrap"><span aria-hidden="true" style="{{l.dot}}"></span>{{l.label}}</span>
+</sc-for>
+<span style="margin-left: auto; padding: 3px 9px; border-radius: 9px; background: #DD5A3E; border: 2.5px solid #3E2717; color: #ffffff; font-family: 'Lilita One', sans-serif; font-size: 14px; letter-spacing: .4px; white-space: nowrap">{{weekLabel}}</span>
+</div>
+<div style="position: absolute; top: 232px; left: 0; width: 394px; height: 300px">
+<svg aria-hidden="true" width="394" height="300" viewBox="0 0 394 300" style="position: absolute; left: 0; top: 0"><polyline points="{{pathAhead}}" fill="none" stroke="#FFF6DC" stroke-width="6" stroke-dasharray="2 14" stroke-linecap="round"></polyline><polyline points="{{pathDone}}" fill="none" stroke="#7A4F30" stroke-width="6" stroke-dasharray="2 14" stroke-linecap="round"></polyline></svg>
+<sc-for list="{{stops}}" as="p" hint-placeholder-count="5">
+<button onClick="{{p.act}}" aria-label="{{p.aria}}" style="{{p.st}}">
+<span aria-hidden="true" style="{{p.isleSide}}"></span>
+<span aria-hidden="true" style="{{p.isleTop}}"></span>
+<span style="{{p.m.wrap}}"><span style="{{p.m.brown}}"><span style="{{p.m.rim}}"><span style="{{p.m.core}}">
+<sc-if value="{{p.showIcon}}" hint-placeholder-val="{{false}}"><img src="{{p.icon}}" alt="" style="{{p.iconSt}}"></sc-if>
+<sc-if value="{{p.showNum}}" hint-placeholder-val="{{true}}"><span aria-hidden="true" style="{{p.numSt}}">{{p.num}}</span></sc-if>
+<sc-if value="{{p.showCheck}}" hint-placeholder-val="{{false}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FBF1DA" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if>
+</span></span></span></span>
+<sc-if value="{{p.showShip}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="position: absolute; right: -14px; top: -14px; width: 36px; height: 36px; border-radius: 50%; background: #FBF1DA; border: 3px solid #3E2717; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 64 64" stroke="#3E2717" stroke-width="3.5" stroke-linejoin="round"><path d="M32 6v40" fill="none"></path><path d="M32 10l18 28H32z" fill="{{sail}}"></path><path d="M30 16L15 36h15z" fill="{{sail}}"></path><path d="M8 44h48l-7 12H15z" fill="{{hullC}}"></path></svg></span></sc-if>
+</button>
+</sc-for>
+</div>
+<div style="position: absolute; left: 14px; right: 14px; bottom: 102px; z-index: 12; padding: 12px; border-radius: 22px; background: #FBF1DA; border: 3px solid #3E2717; box-shadow: 0 5px 0 #3E2717; display: flex; flex-direction: column; gap: 9px">
+<div style="display: flex; gap: 12px; align-items: center">
+<span style="position: relative; width: 58px; height: 58px; flex-shrink: 0"><span style="{{tm.wrap}}"><span style="{{tm.brown}}"><span style="{{tm.rim}}"><span style="{{tm.core}}"><img src="{{today.icon}}" alt="" style="width: 36px; height: 36px; object-fit: contain"></span></span></span></span></span>
+<span style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-size: 11px; font-weight: 800; letter-spacing: .8px; color: #6B4B33">{{today.kicker}}</span>
+<span style="font-family: 'Lilita One', sans-serif; font-size: 21px; line-height: 1.05">{{today.title}}</span>
+<span style="font-size: 13px; line-height: 1.3; color: #6B4B33">{{today.desc}}</span>
+</span>
+</div>
+<div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap">
+<span style="font-size: 11px; font-weight: 800; letter-spacing: .8px; color: #6B4B33; margin-right: 2px">{{today.stripLabel}}</span>
+<sc-for list="{{today.pills}}" as="x" hint-placeholder-count="2">
+<span style="{{x.st}}">
+<sc-if value="{{x.coin}}" hint-placeholder-val="{{true}}"><span aria-hidden="true" style="width: 14px; height: 14px; border-radius: 50%; background: #F6C94C; border: 2px solid #3E2717; box-sizing: border-box"></span></sc-if>
+<sc-if value="{{x.shot}}" hint-placeholder-val="{{false}}"><svg width="16" height="12" viewBox="0 0 24 18" fill="#3E2717" aria-hidden="true"><circle cx="6" cy="12" r="5"></circle><circle cx="18" cy="12" r="5"></circle><circle cx="12" cy="6" r="5"></circle></svg></sc-if>
+<sc-if value="{{x.part}}" hint-placeholder-val="{{false}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="#8A5A3B" stroke="#3E2717" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="6"></circle><path d="M12 1v5M12 18v5M1 12h5M18 12h5" stroke-width="3.4" stroke-linecap="round"></path></svg></sc-if>
+<sc-if value="{{x.bank}}" hint-placeholder-val="{{false}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#3E2717" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-6 9 6z" fill="#5CB4B7"></path><path d="M6 11v7M10 11v7M14 11v7M18 11v7M3 20h18"></path></svg></sc-if>
+{{x.label}}</span>
+</sc-for>
+<sc-if value="{{showBankUpsell}}" hint-placeholder-val="{{false}}"><button onClick="{{openBank}}" style="height: 28px; padding: 0 9px; border-radius: 14px; border: 2.5px dashed #3E2717; background: #ffffff; font-size: 12px; font-weight: 800; color: #3E2717; white-space: nowrap">Bank check: ×2</button></sc-if>
+</div>
+<div style="display: flex; gap: 8px">
+<sc-for list="{{today.btns}}" as="b" hint-placeholder-count="1">
+<button onClick="{{b.go}}" style="{{b.st}}">{{b.label}}</button>
+</sc-for>
+</div>
+</div>
+<sc-if value="{{lootOn}}" hint-placeholder-val="{{false}}">
+<button onClick="{{closeLoot}}" aria-label="Close loot guide" style="position: absolute; inset: 0; z-index: 28; border: 0; padding: 0; background: rgba(36,23,16,.4)"></button>
+<div role="dialog" aria-label="Your loot" style="position: absolute; left: 10px; right: 10px; bottom: 14px; z-index: 30; padding: 16px; border-radius: 26px; background: #FBF1DA; border: 3px solid #3E2717; box-shadow: 0 5px 0 #3E2717; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 25px; line-height: 1.05">Your loot, and how you get it</h2>
+<p style="margin: 0; font-size: 13px; line-height: 1.35; color: #6B4B33">Everything is earned by real recovery steps. Nothing is random: every chest shows what's inside.</p>
+<sc-for list="{{lootRows}}" as="r" hint-placeholder-count="3">
+<div style="display: flex; gap: 12px; padding: 10px 12px; border-radius: 18px; background: #ffffff; border: 2.5px solid #3E2717">
+<span aria-hidden="true" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px; background: #F3E2B8; border: 2.5px solid #3E2717; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{r.coin}}" hint-placeholder-val="{{true}}"><span style="width: 24px; height: 24px; border-radius: 50%; background: #F6C94C; border: 3px solid #3E2717; box-sizing: border-box"></span></sc-if>
+<sc-if value="{{r.shot}}" hint-placeholder-val="{{false}}"><svg width="28" height="21" viewBox="0 0 24 18" fill="#3E2717"><circle cx="6" cy="12" r="5"></circle><circle cx="18" cy="12" r="5"></circle><circle cx="12" cy="6" r="5"></circle></svg></sc-if>
+<sc-if value="{{r.part}}" hint-placeholder-val="{{false}}"><svg width="26" height="26" viewBox="0 0 24 24" fill="#8A5A3B" stroke="#3E2717" stroke-width="2"><circle cx="12" cy="12" r="6"></circle><path d="M12 1v5M12 18v5M1 12h5M18 12h5" stroke-width="3.4" stroke-linecap="round"></path></svg></sc-if>
+</span>
+<span style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
+<span style="display: flex; align-items: baseline; gap: 8px"><span style="font-family: 'Lilita One', sans-serif; font-size: 18px">{{r.name}}</span><span style="font-size: 13px; font-weight: 800; color: #6B4B33">you have {{r.have}}</span></span>
+<span style="font-size: 13px; line-height: 1.3"><b>Earn:</b> {{r.earn}}</span>
+<span style="font-size: 13px; line-height: 1.3"><b>Use:</b> {{r.use}}</span>
+</span>
+</div>
+</sc-for>
+<button onClick="{{closeLoot}}" style="height: 50px; border: 3px solid #3E2717; border-radius: 18px; background: #F6C94C; box-shadow: 0 4px 0 #3E2717; font-family: 'Lilita One', sans-serif; font-size: 20px; color: #3E2717">Got it</button>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isChallenge}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0; box-sizing: border-box; padding: 58px 18px 30px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<button onClick="{{goMain}}" aria-label="Back to the map" style="width: 46px; height: 46px; border: 3px solid #3E2717; border-radius: 15px; background: #FBF1DA; box-shadow: 0 4px 0 #3E2717; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3E2717" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+<span style="height: 32px; display: flex; align-items: center; padding: 0 12px; border-radius: 12px; background: #FBF1DA; border: 3px solid #3E2717; font-size: 13px; font-weight: 800">{{enc.method}}</span>
+</div>
+<div style="{{heroSt}}">
+<img src="{{enc.img}}" alt="{{enc.alt}}" style="{{heroImgSt}}">
+<span style="position: absolute; left: 12px; top: 10px; padding: 4px 10px; border-radius: 10px; background: #3E2717; color: #FBF1DA; font-family: 'Lilita One', sans-serif; font-size: 14px; letter-spacing: .5px">{{encDay}}</span>
+</div>
+<div style="flex-grow: 1; padding: 16px; border-radius: 24px; background: #FBF1DA; border: 3px solid #3E2717; box-shadow: 0 5px 0 #3E2717; display: flex; flex-direction: column; gap: 10px">
+<h1 style="margin: 0; font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 27px; line-height: 1.05; color: #3E2717">{{enc.title}}</h1>
+<p style="margin: 0; font-size: 14px; line-height: 1.4; color: #6B4B33">{{enc.body}}</p>
+
+<sc-if value="{{isStorm}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 10px; flex-grow: 1">
+<div style="display: flex; gap: 8px" aria-label="{{stormCountLabel}}" role="img">
+<sc-for list="{{stormDots}}" as="d" hint-placeholder-count="3">
+<span style="{{d.st}}"></span>
+</sc-for>
+</div>
+<button onPointerDown="{{holdStart}}" onPointerUp="{{holdEnd}}" onPointerLeave="{{holdEnd}}" aria-label="{{stormPrompt}}" style="{{holdRingSt}}">
+<span style="width: 128px; height: 128px; border-radius: 50%; background: #FBF1DA; border: 3px solid #3E2717; display: flex; align-items: center; justify-content: center; text-align: center; font-family: 'Lilita One', sans-serif; font-size: 18px; line-height: 1.1; color: #3E2717; padding: 8px; box-sizing: border-box">{{stormPrompt}}</span>
+</button>
+<span style="font-size: 13px; color: #6B4B33; text-align: center">{{stormHint}}</span>
+</div>
+</sc-if>
+
+<sc-if value="{{isIsland}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 12px; flex-grow: 1">
+<div style="display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 18px; background: #ffffff; border: 3px solid #3E2717">
+<div style="{{stepRingSt}}"><span style="width: 62px; height: 62px; border-radius: 50%; background: #ffffff; border: 3px solid #3E2717; display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="#3E2717" aria-hidden="true"><ellipse cx="8" cy="7" rx="3" ry="4"></ellipse><ellipse cx="16" cy="13" rx="3" ry="4"></ellipse><circle cx="8" cy="14" r="1.6"></circle><circle cx="16" cy="20" r="1.6"></circle></svg></span></div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-family: 'Lilita One', sans-serif; font-size: 30px; line-height: 1">{{stepsLabel}}</span>
+<span style="font-size: 13px; color: #6B4B33">of 1,000 steps</span>
+</div>
+</div>
+<span style="font-size: 12px; color: #6B4B33">Counted by your phone's step sensor, so there's nothing to report.</span>
+<button onClick="{{startWalk}}" style="{{walkBtnSt}}">{{walkLabel}}</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isWhale}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 10px; flex-grow: 1">
+<sc-if value="{{whalePicking}}" hint-placeholder-val="{{true}}">
+<span style="font-size: 13px; font-weight: 800; color: #6B4B33">{{whaleTo}}</span>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px">
+<sc-for list="{{whaleChips}}" as="c" hint-placeholder-count="4">
+<button onClick="{{c.pick}}" aria-pressed="{{c.pressed}}" style="{{c.st}}">{{c.label}}</button>
+</sc-for>
+</div>
+<button onClick="{{sendSignal}}" style="{{sendBtnSt}}">Send signal</button>
+</sc-if>
+<sc-if value="{{whaleWaiting}}" hint-placeholder-val="{{false}}">
+<div style="align-self: flex-end; max-width: 80%; padding: 10px 14px; border-radius: 16px 16px 4px 16px; background: #5CB4B7; border: 3px solid #3E2717; font-size: 15px; font-weight: 800; color: #1d3638">{{whaleMsg}}</div>
+<span role="status" style="font-size: 13px; color: #6B4B33">{{whaleWaitLabel}}</span>
+</sc-if>
+<sc-if value="{{whaleReplied}}" hint-placeholder-val="{{false}}">
+<div style="align-self: flex-end; max-width: 80%; padding: 10px 14px; border-radius: 16px 16px 4px 16px; background: #5CB4B7; border: 3px solid #3E2717; font-size: 15px; font-weight: 800; color: #1d3638">{{whaleMsg}}</div>
+<div style="align-self: flex-start; max-width: 86%; padding: 10px 14px; border-radius: 16px 16px 16px 4px; background: #ffffff; border: 3px solid #3E2717; font-size: 15px; font-weight: 800">{{whaleReply}}</div>
+<button onClick="{{claimWhale}}" style="margin-top: auto; height: 54px; border: 3px solid #3E2717; border-radius: 18px; background: #F6C94C; box-shadow: 0 5px 0 #3E2717; font-family: 'Lilita One', sans-serif; font-size: 20px; color: #3E2717">They answered. Claim it!</button>
+</sc-if>
+</div>
+</sc-if>
+
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isBattle}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0; box-sizing: border-box; padding: 56px 14px 22px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<span style="padding: 6px 12px; border-radius: 12px; background: #3E2717; color: #FBF1DA; font-family: 'Lilita One', sans-serif; font-size: 16px; letter-spacing: .5px">{{bTitle}}</span>
+<span aria-label="Cannon shot" style="display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 11px; border-radius: 17px; background: #FBF1DA; border: 3px solid #3E2717; box-shadow: 0 3px 0 #3E2717; font-size: 15px; font-weight: 800"><svg width="18" height="14" viewBox="0 0 24 18" fill="#3E2717" aria-hidden="true"><circle cx="6" cy="12" r="5"></circle><circle cx="18" cy="12" r="5"></circle><circle cx="12" cy="6" r="5"></circle></svg>{{shotLabel}}</span>
+</div>
+<div style="{{sceneSt}}">
+<svg aria-hidden="true" width="366" height="70" viewBox="0 0 366 70" style="position: absolute; left: 0; bottom: 0"><path d="M0 30 q22-16 44 0 t44 0 t44 0 t44 0 t44 0 t44 0 t44 0 t44 0 t44 0 V70 H0z" fill="{{waveFill}}" stroke="#3E2717" stroke-width="3"></path></svg>
+<div style="position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; z-index: 2">
+<span style="padding: 3px 9px; border-radius: 9px; background: #FBF1DA; border: 2.5px solid #3E2717; font-size: 13px; font-weight: 800">{{bEnemyName}} · {{bEhpLabel}}</span>
+<div role="img" aria-label="{{bEhpAria}}" style="display: flex; gap: 2px; padding: 3px; border-radius: 6px; background: #3E2717">
+<sc-for list="{{eSegs}}" as="g" hint-placeholder-count="10">
+<span style="{{g.st}}"></span>
+</sc-for>
+</div>
+<span style="padding: 3px 9px; border-radius: 9px; background: #3E2717; color: #FBF1DA; font-size: 12px; font-weight: 800">{{bIntent}}</span>
+</div>
+<sc-if value="{{bShowImg}}" hint-placeholder-val="{{true}}"><img src="{{bImg}}" alt="{{bImgAlt}}" style="{{bImgSt}}"></sc-if>
+<sc-if value="{{bShowShip}}" hint-placeholder-val="{{false}}">
+<svg role="img" aria-label="Mom's ship, the Sea Biscuit" width="150" height="125" viewBox="0 0 120 100" stroke="#3E2717" stroke-width="2.5" stroke-linejoin="round" style="position: absolute; right: 16px; top: 104px; transform: scaleX(-1)"><path d="M55 4v58M80 22v40" fill="none"></path><path d="M55 4l14 4-14 4z" fill="#F6C94C"></path><path d="M42 16h26q5 19 0 38H42q4-19 0-38z" fill="#BFE0EC"></path><path d="M72 28h18q4 13 0 26H72q3-13 0-26z" fill="#BFE0EC"></path><path d="M8 62h104l-12 22H22z" fill="#3F8E95"></path><path d="M12 67h96" fill="none"></path><circle cx="40" cy="74" r="3" fill="#3E2717"></circle><circle cx="58" cy="74" r="3" fill="#3E2717"></circle><circle cx="76" cy="74" r="3" fill="#3E2717"></circle></svg>
+</sc-if>
+<sc-if value="{{bHasTaunt}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; left: 10px; top: 10px; max-width: 150px; padding: 8px 10px; border-radius: 14px 14px 14px 4px; background: #FBF1DA; border: 2.5px solid #3E2717; font-size: 13px; font-weight: 800; line-height: 1.25; z-index: 2"><span style="display: block; font-size: 10px; letter-spacing: 1px; color: #6B4B33">{{bTauntWho}}</span>{{bTaunt}}</div>
+</sc-if>
+<svg role="img" aria-label="Your ship" width="160" height="133" viewBox="0 0 120 100" stroke="#3E2717" stroke-width="2.5" stroke-linejoin="round" style="{{pShipSt}}"><path d="M55 4v58M80 22v40" fill="none"></path><path d="M50 22h10v6H50z" fill="#A8693D" opacity="{{nestOp}}"></path><path d="M55 4l14 4-14 4z" fill="{{flagC}}"></path><path d="M42 16h26q5 19 0 38H42q4-19 0-38z" fill="{{sail}}"></path><path d="M72 28h18q4 13 0 26H72q3-13 0-26z" fill="{{sail}}"></path><path d="M112 62l10-4-8 10z" fill="#8a8d93" opacity="{{bowOp}}"></path><path d="M8 62h104l-12 22H22z" fill="{{hullC}}"></path><path d="M12 67h96" fill="none"></path><path d="M8 70l-5 10 6 2z" fill="{{hullC}}" opacity="{{rudderOp}}"></path><rect x="14" y="70" width="6" height="5" fill="#F6C94C" opacity="{{quartersOp}}"></rect><circle cx="40" cy="75" r="3" fill="#3E2717" opacity="{{cp1}}"></circle><circle cx="56" cy="75" r="3" fill="#3E2717" opacity="{{cp2}}"></circle><circle cx="72" cy="75" r="3" fill="#3E2717" opacity="{{cp3}}"></circle><circle cx="88" cy="75" r="3" fill="#3E2717" opacity="{{cp4}}"></circle></svg>
+<div style="position: absolute; left: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 4px; z-index: 2">
+<span style="align-self: flex-start; padding: 3px 9px; border-radius: 9px; background: #FBF1DA; border: 2.5px solid #3E2717; font-size: 13px; font-weight: 800">You · {{bPhpLabel}}</span>
+<div role="img" aria-label="{{bPhpAria}}" style="display: flex; gap: 2px; padding: 3px; border-radius: 6px; background: #3E2717">
+<sc-for list="{{pSegs}}" as="g" hint-placeholder-count="10">
+<span style="{{g.st}}"></span>
+</sc-for>
+</div>
+</div>
+</div>
+<div style="flex-grow: 1; padding: 12px 14px; border-radius: 22px; background: #F3E2B8; border: 3px solid #3E2717; box-shadow: 0 5px 0 #3E2717; display: flex; flex-direction: column; gap: 7px">
+<sc-if value="{{bLogOn}}" hint-placeholder-val="{{true}}"><span role="status" style="font-size: 14px; font-weight: 800; color: #3E2717">{{bLog}}</span></sc-if>
+
+<sc-if value="{{bFight}}" hint-placeholder-val="{{true}}">
+<span style="font-family: 'Lilita One', sans-serif; font-size: 16px; letter-spacing: .8px">CHOOSE ACTION:</span>
+<sc-for list="{{bActions}}" as="a" hint-placeholder-count="5">
+<button onClick="{{a.go}}" aria-disabled="{{a.disabled}}" style="{{a.st}}"><span style="font-family: 'Lilita One', sans-serif; font-size: 18px">{{a.label}}</span><span style="margin-left: auto; font-size: 12px; font-weight: 800">{{a.detail}}</span></button>
+</sc-for>
+</sc-if>
+
+<sc-if value="{{bIntro}}" hint-placeholder-val="{{false}}">
+<span style="font-family: 'Lilita One', sans-serif; font-size: 18px">Your week already hit it:</span>
+<sc-for list="{{krHits}}" as="k" hint-placeholder-count="5">
+<div style="display: flex; justify-content: space-between; gap: 8px; padding: 7px 11px; border-radius: 12px; background: #ffffff; border: 2.5px solid #3E2717; font-size: 13px"><span>{{k.label}}</span><span style="color: #B8452B; font-weight: 800">{{k.dmg}}</span></div>
+</sc-for>
+<span style="font-size: 13px; color: #6B4B33">Finish it with your skills. When it's weak, the final blow is a plan for next week.</span>
+<button onClick="{{engage}}" style="margin-top: auto; height: 54px; border: 3px solid #3E2717; border-radius: 18px; background: #DD5A3E; box-shadow: 0 5px 0 #3E2717; font-family: 'Lilita One', sans-serif; font-size: 22px; color: #ffffff">Engage!</button>
+</sc-if>
+
+<sc-if value="{{bBoard}}" hint-placeholder-val="{{false}}">
+<span style="font-family: 'Lilita One', sans-serif; font-size: 18px">Answer the gambling thought:</span>
+<div style="padding: 9px 12px; border-radius: 14px; background: #3E2717; color: #FBF1DA; font-size: 15px; font-weight: 800">{{bTaunt}}</div>
+<sc-for list="{{boardReplies}}" as="o" hint-placeholder-count="3">
+<button onClick="{{o.go}}" style="min-height: 44px; padding: 6px 12px; border: 3px solid #3E2717; border-radius: 14px; background: #ffffff; box-shadow: 0 3px 0 #3E2717; text-align: left; font-size: 14px; font-weight: 800; color: #3E2717">{{o.label}}</button>
+</sc-for>
+<span style="font-size: 12px; color: #6B4B33">CBT: name the gambling thought and answer it with the truth.</span>
+</sc-if>
+
+<sc-if value="{{bFinal}}" hint-placeholder-val="{{false}}">
+<span style="font-family: 'Lilita One', sans-serif; font-size: 18px">Final blow: plan your riskiest moment</span>
+<span style="font-size: 12px; font-weight: 800; letter-spacing: .8px; color: #6B4B33">WHEN</span>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{planWhenChips}}" as="c" hint-placeholder-count="4">
+<button onClick="{{c.go}}" aria-pressed="{{c.pressed}}" style="{{c.st}}">{{c.label}}</button>
+</sc-for>
+</div>
+<span style="font-size: 12px; font-weight: 800; letter-spacing: .8px; color: #6B4B33">MY PLAN</span>
+<div style="display: flex; flex-direction: column; gap: 5px">
+<sc-for list="{{planDoChips}}" as="c" hint-placeholder-count="3">
+<button onClick="{{c.go}}" aria-pressed="{{c.pressed}}" style="{{c.st}}">{{c.label}}</button>
+</sc-for>
+</div>
+<button onClick="{{strike}}" style="{{strikeSt}}">Lock the plan and strike!</button>
+</sc-if>
+
+<sc-if value="{{bBreath}}" hint-placeholder-val="{{false}}">
+<span style="font-family: 'Lilita One', sans-serif; font-size: 18px">Cannon volley: breathe with it</span>
+<div style="flex-grow: 1; display: flex; align-items: center; justify-content: center"><div aria-live="polite" style="{{breathInnerSt}}">{{breathWord}}</div></div>
+<span style="font-size: 13px; color: #6B4B33">The cannons fire when the breath ends. Slow breathing calms the urge for real.</span>
+</sc-if>
+
+<sc-if value="{{bSignal}}" hint-placeholder-val="{{false}}">
+<span style="font-family: 'Lilita One', sans-serif; font-size: 18px">{{signalTo}}</span>
+<div style="align-self: flex-end; max-width: 80%; padding: 9px 13px; border-radius: 16px 16px 4px 16px; background: #5CB4B7; border: 3px solid #3E2717; font-size: 14px; font-weight: 800; color: #1d3638">{{signalMsg}}</div>
+<sc-if value="{{bReplied}}" hint-placeholder-val="{{false}}"><div style="align-self: flex-start; max-width: 86%; padding: 9px 13px; border-radius: 16px 16px 16px 4px; background: #ffffff; border: 3px solid #3E2717; font-size: 14px; font-weight: 800">{{signalReply}}</div></sc-if>
+<span role="status" style="margin-top: auto; font-size: 13px; font-weight: 800; color: #6B4B33">{{signalWait}}</span>
+</sc-if>
+
+<sc-if value="{{bLost}}" hint-placeholder-val="{{false}}">
+<span style="font-family: 'Lilita One', sans-serif; font-size: 22px">{{lostTitle}}</span>
+<span style="font-size: 14px; color: #6B4B33">{{lostBody}}</span>
+<span style="font-size: 13px; color: #6B4B33">Tip: drills load more cannon shot, and Hull upgrades add resolve.</span>
+<button onClick="{{lostGo}}" style="margin-top: auto; height: 54px; border: 3px solid #3E2717; border-radius: 18px; background: #F6C94C; box-shadow: 0 5px 0 #3E2717; font-family: 'Lilita One', sans-serif; font-size: 21px; color: #3E2717">{{lostBtnLabel}}</button>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isVictory}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0; box-sizing: border-box; padding: 70px 20px 30px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center">
+<h1 style="margin: 0; font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 42px; line-height: 1; color: #ffffff; text-shadow: 0 3px 0 #3E2717, 3px 0 0 #3E2717, -3px 0 0 #3E2717, 0 -3px 0 #3E2717, 0 7px 0 #3E2717">{{winTitle}}</h1>
+<span style="font-size: 15px; font-weight: 800; line-height: 1.35; color: #ffffff; text-shadow: 0 2px 0 #3E2717">{{winLine}}</span>
+<button onClick="{{openChest}}" aria-label="{{chestAria}}" style="position: relative; width: 100%; height: 270px; flex-shrink: 0; margin-top: 18px; padding: 0; border: 0; background: transparent">
+<span aria-hidden="true" style="{{raysSt}}"></span>
+<span style="{{chestWrapSt}}">
+<svg aria-hidden="true" width="200" height="150" viewBox="0 0 160 120" stroke="#3E2717" stroke-width="4" stroke-linejoin="round" style="position: absolute; left: 0; bottom: 0"><path d="M14 40H146V106Q146 116 136 116H24Q14 116 14 106Z" fill="{{chestBody}}"></path><rect x="30" y="40" width="13" height="76" fill="{{chestBand}}" stroke-width="3"></rect><rect x="117" y="40" width="13" height="76" fill="{{chestBand}}" stroke-width="3"></rect><path d="M14 60H146" fill="none" stroke-width="3"></path><rect x="65" y="34" width="30" height="34" rx="6" fill="{{chestBand}}"></rect><circle cx="80" cy="48" r="4" fill="#3E2717" stroke="none"></circle><path d="M80 50v8" stroke-width="4"></path></svg>
+<span aria-hidden="true" style="{{glowSt}}"></span>
+<svg aria-hidden="true" width="200" height="80" viewBox="0 0 160 64" stroke="#3E2717" stroke-width="4" stroke-linejoin="round" style="{{lidSt}}"><path d="M14 62V40Q14 4 80 4Q146 4 146 40V62Z" fill="{{chestBody}}"></path><rect x="30" y="17" width="13" height="45" fill="{{chestBand}}" stroke-width="3"></rect><rect x="117" y="17" width="13" height="45" fill="{{chestBand}}" stroke-width="3"></rect><rect x="68" y="46" width="24" height="16" rx="4" fill="{{chestBand}}"></rect></svg>
+<sc-if value="{{chestOpen}}" hint-placeholder-val="{{false}}">
+<sc-for list="{{chestCoins}}" as="c" hint-placeholder-count="7">
+<span aria-hidden="true" style="{{c.st}}"></span>
+</sc-for>
+</sc-if>
+</span>
+</button>
+<sc-if value="{{chestClosed}}" hint-placeholder-val="{{true}}">
+<div style="width: 100%; box-sizing: border-box; padding: 12px 14px; border-radius: 20px; background: #FBF1DA; border: 3px solid #3E2717; box-shadow: 0 5px 0 #3E2717; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #6B4B33">ON THE TAG · NO LUCK INVOLVED</span>
+<span style="font-family: 'Lilita One', sans-serif; font-size: 19px; line-height: 1.2">{{chestTag}}</span>
+</div>
+</sc-if>
+<sc-if value="{{chestOpen}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; justify-content: center; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{winRewards}}" as="r" hint-placeholder-count="3">
+<div style="{{r.st}}">
+<sc-if value="{{r.coin}}" hint-placeholder-val="{{true}}"><span aria-hidden="true" style="width: 32px; height: 32px; border-radius: 50%; background: #F6C94C; border: 3px solid #3E2717; box-sizing: border-box; box-shadow: inset 0 -4px 0 #D9A52E"></span></sc-if>
+<sc-if value="{{r.shot}}" hint-placeholder-val="{{false}}"><svg width="38" height="30" viewBox="0 0 24 18" fill="#3E2717" aria-hidden="true"><circle cx="6" cy="12" r="5"></circle><circle cx="18" cy="12" r="5"></circle><circle cx="12" cy="6" r="5"></circle></svg></sc-if>
+<sc-if value="{{r.part}}" hint-placeholder-val="{{false}}"><svg width="32" height="32" viewBox="0 0 24 24" fill="#8A5A3B" stroke="#3E2717" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><path d="M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3.5 3.5M15.5 15.5L19 19M19 5l-3.5 3.5M8.5 15.5L5 19" stroke-width="2.6" stroke-linecap="round"></path></svg></sc-if>
+<sc-if value="{{r.bank}}" hint-placeholder-val="{{false}}"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#3E2717" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-6 9 6z" fill="#5CB4B7"></path><path d="M6 11v7M10 11v7M14 11v7M18 11v7M3 20h18"></path></svg></sc-if>
+<span style="font-family: 'Lilita One', sans-serif; font-size: 19px; line-height: 1">{{r.label}}</span>
+<span style="font-size: 11px; font-weight: 800; color: #6B4B33">{{r.name}}</span>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<div style="margin-top: auto; width: 100%; display: flex; flex-direction: column; gap: 12px">
+<sc-if value="{{chestClosed}}" hint-placeholder-val="{{true}}">
+<button onClick="{{openChest}}" style="height: 58px; border: 3px solid #3E2717; border-radius: 18px; background: #F6C94C; box-shadow: 0 5px 0 #3E2717; font-family: 'Lilita One', sans-serif; font-size: 22px; color: #3E2717">Open chest</button>
+</sc-if>
+<sc-if value="{{chestOpen}}" hint-placeholder-val="{{false}}">
+<button onClick="{{sailOn}}" style="height: 58px; border: 3px solid #3E2717; border-radius: 18px; background: #F6C94C; box-shadow: 0 5px 0 #3E2717; font-family: 'Lilita One', sans-serif; font-size: 22px; color: #3E2717">Collect and sail on</button>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isUrgeStart}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0; box-sizing: border-box; padding: 60px 20px 34px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<button onClick="{{goMain}}" aria-label="Close" style="width: 46px; height: 46px; border: 3px solid #3E2717; border-radius: 15px; background: #FBF1DA; box-shadow: 0 4px 0 #3E2717; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3E2717" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+<button onClick="{{openHelp}}" style="height: 42px; padding: 0 14px; border: 3px solid #3E2717; border-radius: 14px; background: #FBF1DA; box-shadow: 0 4px 0 #3E2717; font-size: 15px; font-weight: 800; color: #B8452B">Call for help</button>
+</div>
+<div style="height: 150px; flex-shrink: 0; display: flex; align-items: center; justify-content: center"><img src="assets/pirates.png" alt="A pirate ship with a skull and crossbones sail" style="max-width: 220px; max-height: 150px; object-fit: contain"></div>
+<h1 style="margin: 0; font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 36px; line-height: 1.05; color: #ffffff; text-shadow: 0 3px 0 #1d3638">Urge pirates spotted.</h1>
+<p style="margin: 0; font-size: 15px; line-height: 1.45; color: #ffffff">Urges rise like a wave, then pass. Fight this one with your real skills: breathe, signal your crew, answer the thought.</p>
+<sc-if value="{{blockOn}}" hint-placeholder-val="{{true}}"><span style="align-self: flex-start; display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 10px; background: #FBF1DA; border: 2.5px solid #3E2717; font-size: 13px; font-weight: 800"><svg width="14" height="14" viewBox="0 0 24 24" fill="#7DBB5C" stroke="#3E2717" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"></path></svg>Betting apps paused for 30 min</span></sc-if>
+<span style="margin-top: 4px; font-size: 13px; font-weight: 800; letter-spacing: 1px; color: #ffffff">HOW STRONG IS IT?</span>
+<sc-for list="{{urgeLevels}}" as="u" hint-placeholder-count="3">
+<button onClick="{{u.go}}" style="{{u.st}}"><span style="font-family: 'Lilita One', sans-serif; font-size: 21px">{{u.label}}</span><span style="font-size: 13px; color: #6B4B33">{{u.sub}}</span></button>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{isHelp}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0; box-sizing: border-box; padding: 62px 20px 34px; display: flex; flex-direction: column; gap: 14px">
+<button onClick="{{goMain}}" aria-label="Close" style="width: 46px; height: 46px; border: 3px solid #3E2717; border-radius: 15px; background: #ffffff; box-shadow: 0 4px 0 #3E2717; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3E2717" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 10px">
+<h1 style="margin: 0 0 10px; font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 36px; line-height: 1">You're not alone.</h1>
+<img src="assets/whale.png" alt="A whale leaping out of the water" style="width: 118px; height: 118px; object-fit: contain; flex-shrink: 0">
+</div>
+<a href="tel:18004262537" style="display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 20px; background: #DD5A3E; border: 3px solid #3E2717; box-shadow: 0 5px 0 #3E2717; color: #ffffff; text-decoration: none">
+<span aria-hidden="true" style="width: 48px; height: 48px; flex-shrink: 0; border-radius: 14px; background: #FBF1DA; border: 3px solid #3E2717; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3E2717" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"></path></svg></span>
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Lilita One', sans-serif; font-size: 22px">1-800-GAMBLER</span><span style="font-size: 13px">Free · 24/7 · Confidential</span></span>
+</a>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 16px; border-radius: 20px; background: #ffffff; border: 3px solid #3E2717; box-shadow: 0 4px 0 #3E2717">
+<span style="font-size: 15px">Shields: block betting apps</span>
+<button onClick="{{blockT.toggle}}" aria-pressed="{{blockT.pressed}}" aria-label="Block betting apps" style="{{blockT.track}}"><span style="{{blockT.knob}}"></span></button>
+</div>
+<sc-if value="{{hasCrew}}" hint-placeholder-val="{{false}}">
+<button onClick="{{pingCrew}}" style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 3px solid #3E2717; border-radius: 20px; background: #ffffff; box-shadow: 0 4px 0 #3E2717; font-size: 15px; font-weight: 800; color: #3E2717; text-align: left">
+<span aria-hidden="true" style="width: 38px; height: 38px; border-radius: 12px; background: #5CB4B7; border: 3px solid #3E2717; display: flex; align-items: center; justify-content: center; font-family: 'Lilita One', sans-serif; font-size: 18px; color: #ffffff">M</span>
+<span>Message my crew</span>
+</button>
+</sc-if>
+<button onClick="{{openUrge}}" style="margin-top: auto; height: 58px; border: 3px solid #3E2717; border-radius: 18px; background: #F6C94C; box-shadow: 0 5px 0 #3E2717; font-family: 'Lilita One', sans-serif; font-size: 21px; color: #3E2717">Fight the urge</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isRelapse}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0; box-sizing: border-box; padding: 64px 20px 34px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center">
+<div style="width: 100%; height: 190px; border-radius: 26px; background: #F3E2B8; border: 3px solid #3E2717; box-shadow: 0 5px 0 #3E2717; display: flex; align-items: center; justify-content: center">
+<img src="assets/shipwreck.png" alt="A wrecked wooden ship resting on a sandbar" style="max-width: 300px; max-height: 160px; object-fit: contain">
+</div>
+<h1 style="margin: 8px 0 0; font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 42px; line-height: 1; color: #ffffff; text-shadow: 0 3px 0 #3E2717, 3px 0 0 #3E2717, -3px 0 0 #3E2717, 0 -3px 0 #3E2717, 0 7px 0 #3E2717">Back on course.</h1>
+<div style="width: 100%; box-sizing: border-box; padding: 16px; border-radius: 24px; background: #FBF1DA; border: 3px solid #3E2717; box-shadow: 0 5px 0 #3E2717; display: flex; flex-direction: column; align-items: center; gap: 4px">
+<span style="font-size: 15px; color: #6B4B33">Ran aground, not sunk. {{relapseLine}}</span>
+<span style="font-family: 'Lilita One', sans-serif; font-size: 56px; line-height: 1.1">{{relapseDays}}</span>
+<span style="font-size: 13px; color: #6B4B33">betting-free days still count</span>
+</div>
+<div style="width: 100%; display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{keptRows}}" as="k" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 16px; background: #FBF1DA; border: 3px solid #3E2717; font-size: 14px; font-weight: 800"><span>{{k.label}}</span><span style="padding: 2px 9px; border-radius: 9px; background: #A8D17F; border: 2px solid #3E2717; font-size: 12px">{{k.tag}}</span></div>
+</sc-for>
+</div>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 12px; width: 100%">
+<button onClick="{{openHelp}}" style="height: 56px; border: 3px solid #3E2717; border-radius: 18px; background: #FBF1DA; box-shadow: 0 5px 0 #3E2717; font-size: 17px; font-weight: 800; color: #B8452B">Talk to someone</button>
+<button onClick="{{goMain}}" style="height: 58px; border: 3px solid #3E2717; border-radius: 18px; background: #F6C94C; box-shadow: 0 5px 0 #3E2717; font-family: 'Lilita One', sans-serif; font-size: 22px; color: #3E2717">Keep sailing: try a drill</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isShip}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0">
+<div style="position: absolute; top: 56px; left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: center; gap: 6px">
+<h1 style="margin: 0; font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 30px; letter-spacing: .5px; color: #2C4A7A; text-shadow: 0 2px 0 #F6C94C, 2px 0 0 #F6C94C, -2px 0 0 #F6C94C, 0 -2px 0 #F6C94C, 0 4px 0 #3E2717">SHIP UPGRADES</h1>
+<div style="display: flex; gap: 6px">
+<span aria-label="Dabloons" style="display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border-radius: 16px; background: #FBF1DA; border: 3px solid #3E2717; box-shadow: 0 3px 0 #3E2717; font-size: 14px; font-weight: 800"><span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 50%; background: #F6C94C; border: 2px solid #3E2717"></span>{{dabloons}}</span>
+<span aria-label="Upgrade parts" style="display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border-radius: 16px; background: #FBF1DA; border: 3px solid #3E2717; box-shadow: 0 3px 0 #3E2717; font-size: 14px; font-weight: 800"><svg width="14" height="14" viewBox="0 0 24 24" fill="#8A5A3B" stroke="#3E2717" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="6"></circle><path d="M12 1v5M12 18v5M1 12h5M18 12h5" stroke-width="3.4" stroke-linecap="round"></path></svg>{{parts}}</span>
+</div>
+</div>
+<svg role="img" aria-label="Your ship from above" width="150" height="450" viewBox="0 0 160 480" stroke="#3E2717" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" style="position: absolute; left: 122px; top: 104px; filter: drop-shadow(0 6px 0 rgba(62,39,23,.25))"><path d="M80 2V44" fill="none" stroke-width="4"></path><path d="M72 22L80 2L88 22Z" fill="#8a8d93" opacity="{{bowOp}}"></path><rect x="12" y="200" width="28" height="12" rx="4" fill="#55585e" opacity="{{cp1}}"></rect><rect x="120" y="200" width="28" height="12" rx="4" fill="#55585e" opacity="{{cp1}}"></rect><rect x="12" y="250" width="28" height="12" rx="4" fill="#55585e" opacity="{{cp2}}"></rect><rect x="120" y="250" width="28" height="12" rx="4" fill="#55585e" opacity="{{cp2}}"></rect><rect x="12" y="356" width="28" height="12" rx="4" fill="#55585e" opacity="{{cp3}}"></rect><rect x="120" y="356" width="28" height="12" rx="4" fill="#55585e" opacity="{{cp3}}"></rect><rect x="12" y="400" width="28" height="12" rx="4" fill="#55585e" opacity="{{cp4}}"></rect><rect x="120" y="400" width="28" height="12" rx="4" fill="#55585e" opacity="{{cp4}}"></rect><path d="M74 466H86V480H74Z" fill="{{hullC}}" opacity="{{rudderOp}}"></path><path d="M80 30C120 80 132 140 132 210V410Q132 466 80 470Q28 466 28 410V210C28 140 40 80 80 30Z" fill="{{hullC}}"></path><path d="M80 52C111 95 120 146 120 212V404Q120 452 80 456Q40 452 40 404V212C40 146 49 95 80 52Z" fill="#ffffff" fill-opacity=".22" stroke-width="2"></path><path d="M50 140H110M40 180H120M40 230H120M40 280H120M40 330H120M40 380H120M44 430H116" fill="none" stroke-width="1.5" stroke-opacity=".5"></path><path d="M80 60V450" fill="none" stroke-width="1.5" stroke-opacity=".4"></path><rect x="54" y="394" width="52" height="40" rx="6" fill="{{hullC}}"></rect><rect x="74" y="420" width="12" height="14" rx="2" fill="#F6C94C" opacity="{{quartersOp}}"></rect><path d="M42 130Q80 114 118 130L116 142Q80 128 44 142Z" fill="{{sail}}"></path><path d="M14 204Q80 176 146 204L142 222Q80 196 18 222Z" fill="{{sail}}"></path><path d="M4 334Q80 300 156 334L152 354Q80 322 8 354Z" fill="{{sail}}"></path><circle cx="80" cy="128" r="6" fill="#6B4429"></circle><circle cx="80" cy="202" r="7" fill="#6B4429"></circle><path d="M73 338Q80 366 80 390Q80 366 87 338Z" fill="{{flagC}}"></path><circle cx="80" cy="330" r="15" fill="#A8693D" opacity="{{nestOp}}"></circle><circle cx="80" cy="330" r="7" fill="#6B4429"></circle></svg>
+<sc-for list="{{partRing}}" as="m" hint-placeholder-count="7">
+<button onClick="{{m.open}}" aria-label="{{m.aria}}" style="{{m.st}}">
+<span style="{{m.nameSt}}">{{m.name}}</span>
+<svg width="38" height="38" viewBox="0 0 40 40" stroke="#3E2717" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="{{m.d1}}" fill="{{m.f1}}"></path><path d="{{m.d2}}" fill="{{m.f2}}"></path><path d="{{m.d3}}" fill="none"></path></svg>
+<span style="font-family: 'Lilita One', sans-serif; font-size: 15px; line-height: 1">LVL {{m.lvl}}</span>
+<span style="max-width: 84px; font-size: 10px; font-weight: 800; line-height: 1.15">{{m.effect}}</span>
+<span aria-hidden="true" style="{{m.badgeSt}}">{{m.badge}}</span>
+</button>
+</sc-for>
+<sc-if value="{{sheetOn}}" hint-placeholder-val="{{false}}">
+<button onClick="{{closePart}}" aria-label="Close part details" style="position: absolute; inset: 0; z-index: 24; border: 0; padding: 0; background: rgba(36,23,16,.35)"></button>
+<div role="dialog" aria-label="{{pp.name}}" style="position: absolute; left: 10px; right: 10px; bottom: 14px; z-index: 26; padding: 14px; border-radius: 26px; background: #FBF1DA; border: 3px solid #3E2717; box-shadow: 0 5px 0 #3E2717; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 12px">
+<span aria-hidden="true" style="width: 56px; height: 56px; flex-shrink: 0; border-radius: 50%; background: #BFE0EC; border: 3px solid #3E2717; display: flex; align-items: center; justify-content: center"><svg width="36" height="36" viewBox="0 0 40 40" stroke="#3E2717" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="{{pp.d1}}" fill="{{pp.f1}}"></path><path d="{{pp.d2}}" fill="{{pp.f2}}"></path><path d="{{pp.d3}}" fill="none"></path></svg></span>
+<span style="display: flex; flex-direction: column; gap: 2px; flex-grow: 1"><span style="font-family: 'Lilita One', sans-serif; font-size: 24px; line-height: 1">{{pp.name}}</span><span style="font-size: 13px; font-weight: 800; color: #6B4B33">{{pp.lvlLine}}</span></span>
+<button onClick="{{closePart}}" aria-label="Close" style="width: 42px; height: 42px; flex-shrink: 0; border: 3px solid #3E2717; border-radius: 14px; background: #ffffff; box-shadow: 0 3px 0 #3E2717; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3E2717" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<div style="padding: 8px 10px; border-radius: 14px; background: #ffffff; border: 2.5px solid #3E2717; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #6B4B33">NOW</span><span style="font-size: 14px; font-weight: 800">{{pp.now}}</span></div>
+<div style="padding: 8px 10px; border-radius: 14px; background: #FFF4C9; border: 2.5px solid #3E2717; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #6B4B33">NEXT LEVEL</span><span style="font-size: 14px; font-weight: 800">{{pp.next}}</span></div>
+</div>
+<button onClick="{{pp.upgrade}}" style="{{pp.btnSt}}">{{pp.btnLabel}}</button>
+<sc-if value="{{pp.hasLooks}}" hint-placeholder-val="{{false}}">
+<span style="font-size: 12px; font-weight: 800; letter-spacing: 1px">{{pp.looksLabel}}</span>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{pp.looks}}" as="it" hint-placeholder-count="4">
+<button onClick="{{it.act}}" aria-label="{{it.aria}}" style="{{it.cardSt}}">
+<span aria-hidden="true" style="{{it.swatch}}"></span>
+<span style="font-size: 11px; font-weight: 800">{{it.name}}</span>
+<span style="{{it.tagSt}}">{{it.tag}}</span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isBank}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0; box-sizing: border-box; padding: 60px 18px 28px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<button onClick="{{bankBack}}" aria-label="Back" style="width: 46px; height: 46px; border: 3px solid #3E2717; border-radius: 15px; background: #ffffff; box-shadow: 0 4px 0 #3E2717; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3E2717" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+<span style="padding: 5px 11px; border-radius: 11px; background: #ffffff; border: 2.5px solid #3E2717; font-size: 13px; font-weight: 800">Optional · read-only</span>
+</div>
+<div style="display: flex; align-items: center; gap: 14px">
+<span aria-hidden="true" style="width: 64px; height: 64px; flex-shrink: 0; border-radius: 20px; background: #5CB4B7; border: 3px solid #3E2717; box-shadow: 0 4px 0 #3E2717; display: flex; align-items: center; justify-content: center"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#3E2717" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6z" fill="#FBF1DA"></path><path d="M6 11v7M10 11v7M14 11v7M18 11v7M3 20h18"></path></svg></span>
+<span style="display: flex; flex-direction: column; gap: 2px"><h1 style="margin: 0; font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 32px; line-height: 1">Bank check</h1><span style="font-size: 13px; color: #6B4B33">The one checkpoint backed by data, not by you.</span></span>
+</div>
+<sc-if value="{{bankOff}}" hint-placeholder-val="{{true}}">
+<div style="padding: 12px 14px; border-radius: 20px; background: #ffffff; border: 3px solid #3E2717; box-shadow: 0 4px 0 #3E2717; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{bankFacts}}" as="f" hint-placeholder-count="3">
+<div style="display: flex; align-items: flex-start; gap: 10px"><span aria-hidden="true" style="width: 26px; height: 26px; flex-shrink: 0; border-radius: 9px; background: #A8D17F; border: 2.5px solid #3E2717; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3E2717" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span><span style="font-size: 14px; line-height: 1.35">{{f.text}}</span></div>
+</sc-for>
+</div>
+<div style="padding: 12px 14px; border-radius: 20px; background: #FFF4C9; border: 3px solid #3E2717; box-shadow: 0 4px 0 #3E2717; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #6B4B33">WHAT YOU GET FOR EACH DAY WITH NO BETTING</span>
+<sc-for list="{{bankPerks}}" as="k" hint-placeholder-count="3">
+<div style="display: flex; justify-content: space-between; gap: 10px; font-size: 14px"><span>{{k.label}}</span><span style="font-family: 'Lilita One', sans-serif; font-size: 17px">{{k.value}}</span></div>
+</sc-for>
+</div>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px">
+<button onClick="{{linkBank}}" style="{{linkBtnSt}}"><span aria-hidden="true" style="{{spinnerSt}}"></span>{{linkLabel}}</button>
+<button onClick="{{bankBack}}" style="height: 50px; border: 3px solid #3E2717; border-radius: 18px; background: #FBF1DA; box-shadow: 0 4px 0 #3E2717; font-size: 16px; font-weight: 800; color: #3E2717">Not now</button>
+</div>
+</sc-if>
+<sc-if value="{{bankLinked}}" hint-placeholder-val="{{false}}">
+<div style="padding: 14px; border-radius: 20px; background: #ffffff; border: 3px solid #3E2717; box-shadow: 0 4px 0 #3E2717; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: center; font-size: 14px"><span style="font-weight: 800">Checking ••42</span><span style="padding: 2px 8px; border-radius: 8px; background: #A8D17F; border: 2px solid #3E2717; font-size: 12px; font-weight: 800">Linked · read-only</span></div>
+<span style="font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #6B4B33">LAST 7 DAYS</span>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px">
+<sc-for list="{{bankDays}}" as="d" hint-placeholder-count="7">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 3px"><span style="{{d.st}}">{{d.mark}}</span><span style="font-size: 11px; font-weight: 800; color: #6B4B33">{{d.label}}</span></div>
+</sc-for>
+</div>
+<span style="font-family: 'Lilita One', sans-serif; font-size: 22px">No betting payments found</span>
+<span style="font-size: 13px; color: #6B4B33">Checked against sportsbook, casino and lottery merchants. Today's check runs overnight.</span>
+</div>
+<div style="padding: 12px 14px; border-radius: 20px; background: #FFF4C9; border: 3px solid #3E2717; box-shadow: 0 4px 0 #3E2717; display: flex; justify-content: space-between; align-items: center; gap: 10px">
+<span style="font-size: 14px">Bank bonus earned this week</span><span style="font-family: 'Lilita One', sans-serif; font-size: 22px">{{bankWeekLabel}}</span>
+</div>
+<p style="margin: 0; font-size: 13px; line-height: 1.4; color: #6B4B33">If a betting payment shows up, nothing is taken away. That day's bonus pauses and we'll ask if you want to talk. Your crew sees only "no betting: yes or no", never amounts or merchants.</p>
+<button onClick="{{unlinkBank}}" style="margin-top: auto; height: 50px; border: 3px solid #3E2717; border-radius: 18px; background: #ffffff; box-shadow: 0 4px 0 #3E2717; font-size: 15px; font-weight: 800; color: #B8452B">Unlink and delete bank data</button>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isCrew}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0; box-sizing: border-box; padding: 60px 18px 108px; display: flex; flex-direction: column; gap: 14px">
+<h1 style="margin: 0; font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 36px; color: #ffffff; text-shadow: 0 3px 0 #3E2717, 2px 0 0 #3E2717, -2px 0 0 #3E2717, 0 -2px 0 #3E2717">Crew</h1>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+<sc-for list="{{crewSlots}}" as="c" hint-placeholder-count="2">
+<button onClick="{{c.act}}" aria-label="{{c.aria}}" style="height: 180px; border: 3px solid #3E2717; border-radius: 22px; background: #FBF1DA; box-shadow: 0 5px 0 #3E2717; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #3E2717">
+<sc-if value="{{c.filled}}" hint-placeholder-val="{{false}}">
+<span aria-hidden="true" style="width: 66px; height: 66px; border-radius: 20px; background: #5CB4B7; border: 3px solid #3E2717; box-shadow: 0 4px 0 #3E2717; display: flex; align-items: center; justify-content: center; font-family: 'Lilita One', sans-serif; font-size: 30px; color: #ffffff">M</span>
+<span style="font-family: 'Lilita One', sans-serif; font-size: 20px">Mom</span>
+<span style="font-size: 12px; color: #6B4B33">Answers your whale signals</span>
+</sc-if>
+<sc-if value="{{c.empty}}" hint-placeholder-val="{{true}}">
+<span aria-hidden="true" style="width: 66px; height: 66px; border-radius: 20px; border: 3px dashed #3E2717; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 800">+</span>
+<span style="font-family: 'Lilita One', sans-serif; font-size: 20px">Invite</span>
+</sc-if>
+<sc-if value="{{c.locked}}" hint-placeholder-val="{{false}}">
+<span aria-hidden="true" style="width: 66px; height: 66px; border-radius: 20px; background: #E2D3B1; border: 3px solid #3E2717; display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3E2717" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 018 0v3"></path></svg></span>
+<span style="font-size: 13px; padding: 4px 10px; border-radius: 10px; background: #F6C94C; border: 2.5px solid #3E2717; font-weight: 800">Premium</span>
+</sc-if>
+</button>
+</sc-for>
+</div>
+<sc-if value="{{hasCrew}}" hint-placeholder-val="{{false}}">
+<button onClick="{{startDuel}}" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 3px solid #3E2717; border-radius: 18px; background: #F6C94C; box-shadow: 0 5px 0 #3E2717; text-align: left; color: #3E2717">
+<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#3E2717" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 20L14 10M14 10l2-6 4 4-6 2M20 20L10 10M10 10L8 4 4 8l6 2"></path></svg>
+<span style="display: flex; flex-direction: column; gap: 1px"><span style="font-family: 'Lilita One', sans-serif; font-size: 20px">Friendly duel</span><span style="font-size: 12px; font-weight: 700">Practice against Mom's Sea Biscuit. Nothing to win or lose.</span></span>
+</button>
+</sc-if>
+<sc-if value="{{hasCrew}}" hint-placeholder-val="{{false}}">
+<div style="padding: 14px 16px; border-radius: 18px; background: #ffffff; border: 3px solid #3E2717; box-shadow: 0 4px 0 #3E2717; display: flex; align-items: center; gap: 10px">
+<span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 50%; background: #F6C94C; border: 2px solid #3E2717"></span>
+<span style="font-size: 14px">{{crewNote}}</span>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isSettings}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0; box-sizing: border-box; padding: 60px 18px 108px; display: flex; flex-direction: column; gap: 12px">
+<h1 style="margin: 0 0 4px; font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 36px">Settings</h1>
+<sc-for list="{{settingToggles}}" as="t" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 16px; border-radius: 18px; background: #ffffff; border: 3px solid #3E2717; box-shadow: 0 4px 0 #3E2717">
+<span style="font-size: 15px">{{t.label}}</span>
+<button onClick="{{t.toggle}}" aria-pressed="{{t.pressed}}" aria-label="{{t.label}}" style="{{t.track}}"><span style="{{t.knob}}"></span></button>
+</div>
+</sc-for>
+<button onClick="{{openBank}}" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 3px solid #3E2717; border-radius: 18px; background: #ffffff; box-shadow: 0 4px 0 #3E2717; text-align: left; color: #3E2717">
+<span aria-hidden="true" style="width: 40px; height: 40px; flex-shrink: 0; border-radius: 12px; background: #5CB4B7; border: 3px solid #3E2717; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3E2717" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6z" fill="#FBF1DA"></path><path d="M6 11v7M10 11v7M14 11v7M18 11v7M3 20h18"></path></svg></span>
+<span style="display: flex; flex-direction: column; gap: 1px; flex-grow: 1"><span style="font-size: 15px; font-weight: 800">Bank check</span><span style="font-size: 12px; color: #6B4B33">{{bankStatus}}</span></span>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3E2717" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+</button>
+<div style="display: flex; gap: 10px">
+<button onClick="{{exportData}}" style="flex: 1; height: 50px; border: 3px solid #3E2717; border-radius: 16px; background: #ffffff; box-shadow: 0 4px 0 #3E2717; font-size: 14px; font-weight: 800; color: #3E2717">Export data</button>
+<button onClick="{{askDelete}}" style="flex: 1; height: 50px; border: 3px solid #3E2717; border-radius: 16px; background: #ffffff; box-shadow: 0 4px 0 #3E2717; font-size: 14px; font-weight: 800; color: #B8452B">Delete data</button>
+</div>
+<sc-if value="{{confirmDelete}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; gap: 10px">
+<button onClick="{{cancelDelete}}" style="flex: 1; height: 46px; border: 3px solid #3E2717; border-radius: 16px; background: #FBF1DA; font-size: 14px; font-weight: 800; color: #3E2717">Cancel</button>
+<button onClick="{{doDelete}}" style="flex: 1; height: 46px; border: 3px solid #3E2717; border-radius: 16px; background: #B8452B; font-size: 14px; font-weight: 800; color: #ffffff">Delete all</button>
+</div>
+</sc-if>
+<button onClick="{{openHelp}}" style="margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 10px; height: 56px; border: 3px solid #3E2717; border-radius: 18px; background: #DD5A3E; box-shadow: 0 5px 0 #3E2717; font-family: 'Lilita One', sans-serif; font-size: 20px; color: #ffffff"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"></path></svg>Get help now</button>
+</div>
+</sc-if>
+
+<sc-if value="{{showTabs}}" hint-placeholder-val="{{false}}">
+<nav aria-label="Main" style="position: absolute; left: 12px; right: 12px; bottom: 16px; height: 76px; border-radius: 26px; background: #5A3A24; border: 3px solid #3E2717; box-shadow: 0 5px 0 #2a1a10; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; padding: 0 6px; box-sizing: border-box; z-index: 20">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+<button onClick="{{t.go}}" aria-label="{{t.label}}" aria-current="{{t.current}}" style="{{t.st}}">
+<sc-if value="{{t.isVoyage}}" hint-placeholder-val="{{true}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="{{t.color}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"></path><path d="M9 4v14M15 6v14"></path></svg></sc-if>
+<sc-if value="{{t.isShip}}" hint-placeholder-val="{{false}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="{{t.color}}" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v13"></path><path d="M12 5l6 10h-6z"></path><path d="M3 17h18l-3 4H6z"></path></svg></sc-if>
+<sc-if value="{{t.isCrew}}" hint-placeholder-val="{{false}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="{{t.color}}" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"></circle><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"></path><circle cx="17" cy="9" r="2.4"></circle><path d="M16 14.2c2.8.3 5 2.6 5 5.8"></path></svg></sc-if>
+<sc-if value="{{t.isSettings}}" hint-placeholder-val="{{false}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="{{t.color}}" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg></sc-if>
+<span style="{{t.labelSt}}">{{t.label}}</span>
+</button>
+</sc-for>
+</nav>
+</sc-if>
+</div>
+</div>
+</script>
+<script src="vendor/morphdom.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
