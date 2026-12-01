@@ -1000,6 +1000,19 @@ const TA = (() => {
   sel.addEventListener('change', () => { location.hash = sel.value; });
   window.addEventListener('hashchange', () => open(fromHash()));
   document.getElementById('restart').addEventListener('click', () => { if (location.hash && location.hash !== '#Onboarding') location.hash = 'Onboarding'; else open('Onboarding'); });
+  const notes = document.getElementById('notes');
+  const notesBtn = document.getElementById('notesBtn');
+  const setNotes = (show) => {
+    notes.hidden = !show;
+    notesBtn.textContent = show ? 'Hide guide' : 'How it works';
+    notesBtn.setAttribute('aria-expanded', String(show));
+    try { localStorage.setItem('ta-notes', show ? 'shown' : 'hidden'); } catch (e) {}
+    fit();
+  };
+  let saved = null;
+  try { saved = localStorage.getItem('ta-notes'); } catch (e) {}
+  notesBtn.addEventListener('click', () => setNotes(notes.hidden));
+  document.getElementById('notesClose').addEventListener('click', () => setNotes(false));
   const stage = document.getElementById('stage');
   const fit = () => {
     const top = stage.getBoundingClientRect().top;
@@ -1007,6 +1020,6 @@ const TA = (() => {
     stage.style.setProperty('--k', Math.max(0.5, k).toFixed(3));
   };
   window.addEventListener('resize', fit);
-  fit();
+  setNotes(saved ? saved === 'shown' : window.innerWidth > 860);
   open(fromHash());
 })();
