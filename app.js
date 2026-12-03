@@ -97,10 +97,11 @@ class Component extends DCLogic {
       Island: { screen: 'island', enc: 'island', days: 14, claimed: true, steps: 620, walking: true },
       Whale: { screen: 'whale', enc: 'whale', days: 15, claimed: true, crew1: true, whaleMsg: 'Rough day', whaleState: 'reply' },
       UrgeStart: { screen: 'urgeStart', crew1: true },
-      UrgeBattle: { screen: 'battle', battle: 'pirates', crew1: true, over: { bE: 29, bP: 34, bTurn: 1, shot: 20, bFirst: false, bLog: 'Three slow breaths: the volley hits for 10! “Just one bet” hits your resolve for 6.' } },
-      UrgeBreath: { screen: 'battle', battle: 'pirates', crew1: true, over: { bPhase: 'breath', bMs: 1800 } },
-      UrgeSignal: { screen: 'battle', battle: 'pirates', crew1: true, over: { bE: 29, bP: 34, bTurn: 1, shot: 20, bFirst: false, bPhase: 'signal', bMs: 1700, bSignaled: true } },
-      UrgeBoard: { screen: 'battle', battle: 'pirates', crew1: true, over: { bE: 12, bP: 28, bTurn: 3, bRound: 1, shot: 19, bFirst: false, bSignaled: true, bPhase: 'board', bLog: 'The urge is weak. Answer the thought!' } },
+      UrgeCalm: { screen: 'storm', urgeBreath: true, days: 13, claimed: true, stPhase: 'in', stMs: 2600, holding: true, stCycles: 1 },
+      UrgeBattle: { screen: 'battle', battle: 'pirates', crew1: true, over: { bEmax: 60, bE: 44, bP: 34, bTurn: 1, shot: 20, bFirst: false, bLog: 'Three slow breaths: the volley hits for 10! “Just one bet” hits your resolve for 6.' } },
+      UrgeBreath: { screen: 'battle', battle: 'pirates', crew1: true, over: { bEmax: 60, bE: 60, bPhase: 'breath', bMs: 1800 } },
+      UrgeSignal: { screen: 'battle', battle: 'pirates', crew1: true, over: { bEmax: 60, bE: 44, bP: 34, bTurn: 1, shot: 20, bFirst: false, bPhase: 'signal', bMs: 1700, bSignaled: true } },
+      UrgeBoard: { screen: 'battle', battle: 'pirates', crew1: true, over: { bEmax: 60, bE: 12, bP: 28, bTurn: 3, bRound: 1, shot: 19, bFirst: false, bSignaled: true, bPhase: 'board', bLog: 'The urge is weak. Answer the thought!' } },
       KrakenIntro: { screen: 'battle', battle: 'kraken', days: 14, claimed: true },
       KrakenBattle: { screen: 'battle', battle: 'kraken', days: 14, claimed: true, over: { bPhase: 'fight', bE: 30, bP: 32, bTurn: 2, bInk: true, shot: 20, bFirst: false, bLog: 'The Kraken sprays ink: your next volley is halved.' } },
       KrakenFinal: { screen: 'battle', battle: 'kraken', days: 14, claimed: true, planWhen: 'Game night', over: { bPhase: 'final', bE: 18, bP: 20, bTurn: 4, shot: 18, bFirst: false, bLog: 'The Kraken is weak. Land the final blow!' } },
@@ -157,7 +158,7 @@ class Component extends DCLogic {
         const ms = s.stMs - 100;
         if (ms <= 0) {
           const c = s.stCycles + 1;
-          if (c >= 3) { this.setState({ stMs: 0, stPhase: 'idle', stCycles: 3 }); this.finishDrill('hurricane'); }
+          if (c >= 3) { this.setState({ stMs: 0, stPhase: 'idle', stCycles: 3 }); if (s.urgeBreath) this.breatheOutUrge(); else this.finishDrill('hurricane'); }
           else this.setState({ stMs: 0, stPhase: 'idle', stCycles: c, stHint: 'Calmer seas. Hold again.' });
         } else this.setState({ stMs: ms });
       }
@@ -213,6 +214,14 @@ class Component extends DCLogic {
     this.go('main');
     this.setState({ drillDone: true, shot: Math.min(60, s.shot + st.perDrill), crewReplies: type === 'whale' ? s.crewReplies + 1 : s.crewReplies });
     this.flash('Drill done: +' + st.perDrill + ' cannon shot loaded');
+  }
+
+  breatheOutUrge() {
+    const s = this.state;
+    const r = this.chestFor('urge', s);
+    r.line = 'Three slow breaths and the wave passed. That is the exact skill that beats gambling.';
+    this.showChest(r, 'urge');
+    this.setState({ urgeBreath: false, dabloons: s.dabloons + r.dab + r.bonus, urgesBeaten: s.urgesBeaten + 1 });
   }
 
   winBattle() {
@@ -359,6 +368,12 @@ class Component extends DCLogic {
         img: 'assets/hurricane.png', icon: 'assets/hurricane-icon.png',
         alt: 'A spinning teal storm', tint: '#BCE5E2'
       },
+      urgeBreath: {
+        name: 'Urge breathing', head: 'Breathe through the urge', todo: 'Three slow, timed breaths.', title: 'Let the wave pass', method: 'Checked by the breath timer',
+        body: 'Strong urges peak and fade within minutes. Hold to breathe in for 4 seconds, let go to breathe out. Watch the urge sail off with each breath.',
+        img: 'assets/pirates.png', icon: 'assets/pirates-icon.png',
+        alt: 'A pirate ship with a skull and crossbones sail', tint: '#CFEFF0'
+      },
       pirates: { img: 'assets/pirates.png', icon: 'assets/pirates-icon.png', alt: 'A pirate ship with a skull and crossbones sail' },
       kraken: { img: 'assets/kraken.png', icon: 'assets/kraken-icon.png', alt: 'A purple kraken rising from the waves' }
     };
@@ -405,7 +420,7 @@ class Component extends DCLogic {
     const openKraken = () => { this.setState(Object.assign({ planWhen: null, planDo: null }, this.battleInit('kraken', s))); this.go('battle'); };
     const openDrill = () => {
       this.setState({
-        enc: drillKey, stPhase: 'idle', stMs: 0, stCycles: 0, holding: false, stHint: '',
+        enc: drillKey, urgeBreath: false, stPhase: 'idle', stMs: 0, stCycles: 0, holding: false, stHint: '',
         steps: 0, walking: false, whaleMsg: null, whaleState: 'pick', waitMs: 0
       });
       this.go({ island: 'island', whale: 'whale', hurricane: 'storm' }[drillKey]);
@@ -517,7 +532,7 @@ class Component extends DCLogic {
     ];
 
     // drills
-    const encKey = s.enc && ENC[s.enc] && ENC[s.enc].head ? s.enc : drillKey;
+    const encKey = s.screen === 'storm' && s.urgeBreath ? 'urgeBreath' : s.enc && ENC[s.enc] && ENC[s.enc].head ? s.enc : drillKey;
     const enc = ENC[encKey];
     const isChallenge = ['storm', 'island', 'whale'].indexOf(s.screen) >= 0;
     const heroSt = 'position: relative; height: 178px; flex-shrink: 0; border-radius: 24px; background: ' + enc.tint + '; border: 3px solid #3E2717; box-shadow: 0 5px 0 #3E2717; display: flex; align-items: center; justify-content: center; overflow: hidden';
@@ -768,8 +783,14 @@ class Component extends DCLogic {
       openUrge: () => this.go('urgeStart'),
       openHelp: () => this.go('help'),
       goMain: () => this.go('main'),
+      leaveLabel: s.bKind === 'duel' ? 'Leave the duel' : s.bKind === 'kraken' ? 'Leave the Kraken fight' : 'Leave the urge fight',
+      leaveBattle: () => {
+        if (s.bKind === 'duel') { this.go('crew'); return; }
+        this.go('main');
+        this.flash(s.bKind === 'kraken' ? 'The Kraken waits until you’re ready.' : 'Left the fight. “I feel an urge” is here any time.');
+      },
 
-      enc, encDay: 'DRILL · LOADS ' + st.perDrill + ' SHOT', heroSt, heroImgSt,
+      enc, encDay: s.screen === 'storm' && s.urgeBreath ? 'STRONG URGE · 3 BREATHS' : 'DRILL · LOADS ' + st.perDrill + ' SHOT', heroSt, heroImgSt,
       stormDots: [0, 1, 2].map((i) => ({ st: 'width: 30px; height: 30px; border-radius: 10px; border: 3px solid #3E2717; background: ' + (i < s.stCycles ? '#5CB4B7' : '#ffffff') })),
       stormCountLabel: s.stCycles + ' of 3 breaths done',
       stormPrompt, holdRingSt,
@@ -795,9 +816,14 @@ class Component extends DCLogic {
         this.finishDrill('whale');
       },
 
-      urgeLevels: [['Mild', 'I can handle it', 30], ['Strong', 'It’s pulling at me', 45], ['Overwhelming', 'I might bet soon', 60]].map(([label, sub, hp]) => ({
+      urgeLevels: [['Mild', 'I can handle it', 30], ['Strong', 'It’s pulling at me · breathe it out', 45], ['Overwhelming', 'I might bet soon', 60]].map(([label, sub, hp]) => ({
         label, sub,
         go: () => {
+          if (hp === 45) {
+            this.setState({ urgeBreath: true, stPhase: 'idle', stMs: 0, stCycles: 0, holding: false, stHint: '' });
+            this.go('storm');
+            return;
+          }
           this.setState(this.battleInit('pirates', s, hp));
           this.go('battle');
           if (hp === 60) this.flash('Big one. Signal your crew first.');
@@ -926,7 +952,7 @@ class Component extends DCLogic {
 const TA = (() => {
   const app = document.getElementById('app');
   const TPL = document.getElementById('tpl').textContent;
-  const SCREENS = [{"id":"Onboarding","label":"1 · Welcome"},{"id":"Code","label":"2 · Access code"},{"id":"Goal","label":"3 · Treasure goal"},{"id":"Consent","label":"4 · Consent"},{"id":"Block","label":"5 · Shields"},{"id":"BankOnboard","label":"6 · Bank check (optional)"},{"id":"Main","label":"Morning · bank checked"},{"id":"MainSelf","label":"Morning · check in yourself"},{"id":"MainDrill","label":"Today · optional drill"},{"id":"MainKraken","label":"Today · weekly Kraken"},{"id":"MainDone","label":"Today · all set"},{"id":"Loot","label":"Loot guide"},{"id":"Storm","label":"Drill · storm breathing"},{"id":"Island","label":"Drill · shore leave steps"},{"id":"Whale","label":"Drill · crew check-in"},{"id":"UrgeStart","label":"Urge · how strong"},{"id":"UrgeBattle","label":"Urge · fight with skills"},{"id":"UrgeBreath","label":"Urge · breathing volley"},{"id":"UrgeSignal","label":"Urge · crew reinforcements"},{"id":"UrgeBoard","label":"Urge · answer the thought"},{"id":"KrakenIntro","label":"Kraken · your week hits it"},{"id":"KrakenBattle","label":"Kraken · battle"},{"id":"KrakenFinal","label":"Kraken · plan as final blow"},{"id":"Chest","label":"Chest · closed, tag shows loot"},{"id":"ChestOpen","label":"Chest · betting-free day"},{"id":"UrgeChest","label":"Chest · urge beaten"},{"id":"BossChest","label":"Chest · Kraken"},{"id":"Day30","label":"Chest · Day 30"},{"id":"Help","label":"Help"},{"id":"Relapse","label":"Slip · back on course"},{"id":"Ship","label":"Ship upgrades"},{"id":"ShipCannons","label":"Ship upgrades · cannons"},{"id":"ShipSails","label":"Ship upgrades · sail colors"},{"id":"Bank","label":"Bank check · opt in"},{"id":"BankLinked","label":"Bank check · linked"},{"id":"Crew","label":"Crew"},{"id":"Duel","label":"Friendly duel"},{"id":"Settings","label":"Settings"}];
+  const SCREENS = [{"id":"Onboarding","label":"1 · Welcome"},{"id":"Code","label":"2 · Access code"},{"id":"Goal","label":"3 · Treasure goal"},{"id":"Consent","label":"4 · Consent"},{"id":"Block","label":"5 · Shields"},{"id":"BankOnboard","label":"6 · Bank check (optional)"},{"id":"Main","label":"Morning · bank checked"},{"id":"MainSelf","label":"Morning · check in yourself"},{"id":"MainDrill","label":"Today · optional drill"},{"id":"MainKraken","label":"Today · weekly Kraken"},{"id":"MainDone","label":"Today · all set"},{"id":"Loot","label":"Loot guide"},{"id":"Storm","label":"Drill · storm breathing"},{"id":"Island","label":"Drill · shore leave steps"},{"id":"Whale","label":"Drill · crew check-in"},{"id":"UrgeStart","label":"Urge · how strong"},{"id":"UrgeCalm","label":"Urge · strong: breathe it out"},{"id":"UrgeBattle","label":"Urge · fight with skills"},{"id":"UrgeBreath","label":"Urge · breathing volley"},{"id":"UrgeSignal","label":"Urge · crew reinforcements"},{"id":"UrgeBoard","label":"Urge · answer the thought"},{"id":"KrakenIntro","label":"Kraken · your week hits it"},{"id":"KrakenBattle","label":"Kraken · battle"},{"id":"KrakenFinal","label":"Kraken · plan as final blow"},{"id":"Chest","label":"Chest · closed, tag shows loot"},{"id":"ChestOpen","label":"Chest · betting-free day"},{"id":"UrgeChest","label":"Chest · urge beaten"},{"id":"BossChest","label":"Chest · Kraken"},{"id":"Day30","label":"Chest · Day 30"},{"id":"Help","label":"Help"},{"id":"Relapse","label":"Slip · back on course"},{"id":"Ship","label":"Ship upgrades"},{"id":"ShipCannons","label":"Ship upgrades · cannons"},{"id":"ShipSails","label":"Ship upgrades · sail colors"},{"id":"Bank","label":"Bank check · opt in"},{"id":"BankLinked","label":"Bank check · linked"},{"id":"Crew","label":"Crew"},{"id":"Duel","label":"Friendly duel"},{"id":"Settings","label":"Settings"}];
   let comp = null, handlers = [], raf = 0;
   const get = (scope, p) => p.split('.').reduce((a, k) => (a == null ? undefined : a[k]), scope);
   const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
